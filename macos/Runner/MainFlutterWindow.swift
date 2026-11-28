@@ -480,7 +480,8 @@ final class MidiInputBridge: NSObject, FlutterStreamHandler {
 
 /// Native half of `MacFileIntegration` (lib/services/macos_file_integration.dart):
 /// the system Quick Look panel for a list of files, and opening a file in an
-/// app named by bundle identifier (PT Peek). Only asks macOS to show or open
+/// app named by bundle identifier (PT Peek, Dolby Atmos Renderer), or
+/// selecting a file in Finder for a player that follows Finder (Wavefile). Only asks macOS to show or open
 /// things; never writes a file or touches another app's data.
 final class FileIntegrationBridge: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
   static let shared = FileIntegrationBridge()
@@ -515,6 +516,32 @@ final class FileIntegrationBridge: NSObject, QLPreviewPanelDataSource, QLPreview
         [URL(fileURLWithPath: path)], withApplicationAt: app, configuration: configuration
       ) { _, error in
         DispatchQueue.main.async { result(error == nil) }
+      }
+    case "selectInFinderFor":
+      // For a player that plays what is selected in Finder (Wavefile): start
+      // it if it isn't running, without taking focus, then select the file in
+      // Finder. Nothing is opened, moved or written.
+      guard let id = args?["bundleId"] as? String,
+            let path = args?["path"] as? String,
+            let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+      else { return result(false) }
+      guard FileManager.default.fileExists(atPath: path) else { return result(false) }
+      let file = URL(fileURLWithPath: path)
+      let select = {
+        NSWorkspace.shared.activateFileViewerSelecting([file])
+        result(true)
+      }
+      if !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
+        return select()
+      }
+      let configuration = NSWorkspace.OpenConfiguration()
+      configuration.activates = false
+      NSWorkspace.shared.openApplication(at: app, configuration: configuration) { _, error in
+        DispatchQueue.main.async {
+          if error != nil { return result(false) }
+          // Give the panel a moment to start watching Finder's selection.
+          DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: select)
+        }
       }
     case "quickLook":
       let paths = (args?["paths"] as? [String]) ?? []

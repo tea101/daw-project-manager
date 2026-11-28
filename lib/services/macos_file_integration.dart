@@ -19,7 +19,8 @@ bool ptPeekHandles(String path) =>
 /// macOS file integration through the app's own native code
 /// (`FileIntegrationBridge` in macos/Runner/MainFlutterWindow.swift):
 /// Quick Look in the system's own panel, whether an app is installed, and
-/// handing a file to a named app (external players, v3.0.6).
+/// handing a file to a named app, or selecting it in Finder for a player
+/// that follows Finder (external players, v3.0.6).
 /// Every call answers false/null off macOS and never throws.
 class MacFileIntegration {
   MacFileIntegration._();
@@ -50,6 +51,22 @@ class MacFileIntegration {
     try {
       return await _channel.invokeMethod<bool>(
               'openWith', {'bundleId': bundleId, 'path': path}) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// For a player that plays the file selected in Finder (Wavefile):
+  /// starts the app with [bundleId] if it isn't running, without bringing
+  /// it forward, then selects [path] in Finder. False when the app isn't
+  /// installed, the file isn't there or macOS refused. Nothing is opened,
+  /// moved or changed.
+  static Future<bool> selectInFinderFor(String bundleId, String path) async {
+    if (!supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+              'selectInFinderFor', {'bundleId': bundleId, 'path': path}) ??
           false;
     } catch (_) {
       return false;

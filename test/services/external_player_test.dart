@@ -4,7 +4,7 @@ import 'package:daw_project_manager/services/external_player.dart';
 import 'package:daw_project_manager/utils/audio_format_info.dart';
 
 /// v3.0.6 — multichannel and immersive audio goes to an external player
-/// (UTUVO Player Pro by default; Dolby Atmos Renderer only for Dolby Atmos
+/// (Wavefile by default; Dolby Atmos Renderer only for Dolby Atmos
 /// ADM masters), never to the app's stereo player.
 void main() {
   const stereo = AudioFormatInfo(
@@ -34,7 +34,7 @@ void main() {
       hasChna: true);
 
   const both = {
-    ExternalPlayer.utuvoPlayerPro,
+    ExternalPlayer.wavefile,
     ExternalPlayer.dolbyAtmosRenderer,
   };
 
@@ -44,7 +44,7 @@ void main() {
     expect(
         externalPlayersFor(stereo,
             installed: both,
-            preference: ExternalPlayerPreference.utuvoPlayerPro),
+            preference: ExternalPlayerPreference.wavefile),
         isEmpty);
   });
 
@@ -63,7 +63,7 @@ void main() {
         externalPlayersFor(bed714,
             installed: both,
             preference: ExternalPlayerPreference.dolbyAtmosRenderer),
-        [ExternalPlayer.utuvoPlayerPro]);
+        [ExternalPlayer.wavefile]);
   });
 
   test('a Dolby Atmos ADM master suits both; the preferred one comes first',
@@ -71,25 +71,25 @@ void main() {
     expect(
         externalPlayersFor(atmosAdm,
             installed: both,
-            preference: ExternalPlayerPreference.utuvoPlayerPro),
-        [ExternalPlayer.utuvoPlayerPro, ExternalPlayer.dolbyAtmosRenderer]);
+            preference: ExternalPlayerPreference.wavefile),
+        [ExternalPlayer.wavefile, ExternalPlayer.dolbyAtmosRenderer]);
     expect(
         externalPlayersFor(atmosAdm,
             installed: both,
             preference: ExternalPlayerPreference.dolbyAtmosRenderer),
-        [ExternalPlayer.dolbyAtmosRenderer, ExternalPlayer.utuvoPlayerPro]);
+        [ExternalPlayer.dolbyAtmosRenderer, ExternalPlayer.wavefile]);
   });
 
   test('only installed players are offered', () {
     expect(
         externalPlayersFor(atmosAdm,
             installed: {ExternalPlayer.dolbyAtmosRenderer},
-            preference: ExternalPlayerPreference.utuvoPlayerPro),
+            preference: ExternalPlayerPreference.wavefile),
         [ExternalPlayer.dolbyAtmosRenderer]);
     expect(
         externalPlayAction(tenChAiff,
             installed: {ExternalPlayer.dolbyAtmosRenderer},
-            preference: ExternalPlayerPreference.utuvoPlayerPro),
+            preference: ExternalPlayerPreference.wavefile),
         isNull);
   });
 
@@ -100,22 +100,48 @@ void main() {
     expect(several.choices, hasLength(2));
     final one = externalPlayAction(tenChAiff,
         installed: both, preference: ExternalPlayerPreference.ask)!;
-    expect(one.openNow, ExternalPlayer.utuvoPlayerPro);
+    expect(one.openNow, ExternalPlayer.wavefile);
   });
 
-  test('the stored preference falls back to UTUVO Player Pro', () {
+  test('the stored preference falls back to Wavefile, UTUVO\'s included',
+      () {
+    expect(ExternalPlayerPreference.byName('utuvoPlayerPro'),
+        ExternalPlayerPreference.wavefile);
     expect(ExternalPlayerPreference.byName(null),
-        ExternalPlayerPreference.utuvoPlayerPro);
+        ExternalPlayerPreference.wavefile);
     expect(ExternalPlayerPreference.byName('nonsense'),
-        ExternalPlayerPreference.utuvoPlayerPro);
+        ExternalPlayerPreference.wavefile);
     expect(ExternalPlayerPreference.byName('ask'),
         ExternalPlayerPreference.ask);
   });
 
   test('bundle ids are the installed apps\' own', () {
-    expect(ExternalPlayer.utuvoPlayerPro.bundleId,
-        'com.mondaur.utuvo.player.pro');
+    expect(ExternalPlayer.wavefile.bundleId, 'com.tarnaudio.wavefile');
     expect(ExternalPlayer.dolbyAtmosRenderer.bundleId,
         'com.dolby.atmos.renderer');
+  });
+
+  test('Wavefile follows the Finder selection; the Renderer opens the file',
+      () {
+    expect(ExternalPlayer.wavefile.handoff,
+        ExternalPlayerHandoff.finderSelection);
+    expect(ExternalPlayer.dolbyAtmosRenderer.handoff,
+        ExternalPlayerHandoff.openDocument);
+  });
+
+  test('Wavefile takes every multichannel layout, never stereo', () {
+    for (final channels in [6, 8, 10, 12, 24]) {
+      final f = AudioFormatInfo(
+          container: AudioContainer.wav, channels: channels, sampleRate: 48000);
+      expect(externalPlayerSuits(ExternalPlayer.wavefile, f), isTrue,
+          reason: '$channels channels');
+    }
+    expect(externalPlayerSuits(ExternalPlayer.wavefile, atmosAdm), isTrue);
+    expect(externalPlayerSuits(ExternalPlayer.wavefile, stereo), isFalse);
+  });
+
+  test('no UTUVO Player Pro is left among the players', () {
+    expect(ExternalPlayer.values.map((p) => p.bundleId),
+        isNot(contains('com.mondaur.utuvo.player.pro')));
   });
 }

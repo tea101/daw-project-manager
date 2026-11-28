@@ -2528,7 +2528,7 @@ final installedExternalPlayersProvider =
 
 /// Which external player multichannel and immersive audio opens in
 /// (Settings > Audio files). Device-local (`settings` box): it names apps on
-/// this Mac. UTUVO Player Pro by default.
+/// this Mac. Wavefile by default.
 class ExternalPlayerPreferenceNotifier
     extends Notifier<ExternalPlayerPreference> {
   static const _key = 'externalPlayer';
@@ -2539,7 +2539,7 @@ class ExternalPlayerPreferenceNotifier
       return ExternalPlayerPreference.byName(
           Hive.box<String>('settings').get(_key));
     } catch (_) {
-      return ExternalPlayerPreference.utuvoPlayerPro;
+      return ExternalPlayerPreference.wavefile;
     }
   }
 

@@ -7,17 +7,26 @@ import '../utils/audio_format_info.dart';
 ///
 /// Product names are not translated: they are the apps' own names.
 enum ExternalPlayer {
-  /// Mondaur's UTUVO Player Pro: any multichannel or ADM file. The default.
-  utuvoPlayerPro('com.mondaur.utuvo.player.pro', 'UTUVO Player Pro'),
+  /// Tarn Audio's Wavefile: any multichannel or ADM file — 5.1, 7.1, 7.1.2,
+  /// 7.1.4 and beyond, discrete to a matching output, and ADM with spatial
+  /// playback. The default. Wavefile declares no document types: it is a
+  /// menu-bar panel beside Finder that plays the file **selected in
+  /// Finder**, so the file is handed over by selecting it there
+  /// ([ExternalPlayerHandoff.finderSelection]); tested by ear on the Mac
+  /// it was built for, ADM and a plain 7.1.4 bounce both.
+  wavefile('com.tarnaudio.wavefile', 'Wavefile',
+      ExternalPlayerHandoff.finderSelection),
 
   /// Dolby Atmos Renderer: only Dolby Atmos ADM BWF masters — an ADM file
   /// carrying Dolby's metadata. A 7.1.4 bounce is not Dolby Atmos.
-  dolbyAtmosRenderer('com.dolby.atmos.renderer', 'Dolby Atmos Renderer');
+  dolbyAtmosRenderer('com.dolby.atmos.renderer', 'Dolby Atmos Renderer',
+      ExternalPlayerHandoff.openDocument);
 
-  const ExternalPlayer(this.bundleId, this.displayName);
+  const ExternalPlayer(this.bundleId, this.displayName, this.handoff);
 
   final String bundleId;
   final String displayName;
+  final ExternalPlayerHandoff handoff;
 
   static ExternalPlayer? byName(String? name) {
     for (final p in values) {
@@ -27,24 +36,38 @@ enum ExternalPlayer {
   }
 }
 
+/// How a file reaches an [ExternalPlayer].
+enum ExternalPlayerHandoff {
+  /// macOS opens the file in the app, as Finder's Open With does.
+  openDocument,
+
+  /// The app plays what is selected in Finder: the file is selected there
+  /// (its folder shown, nothing moved) and the app started if it isn't
+  /// running.
+  finderSelection,
+}
+
 /// Which external player the user prefers (Settings > Audio files),
 /// device-local: it names apps on this Mac.
 enum ExternalPlayerPreference {
-  utuvoPlayerPro,
+  wavefile,
   dolbyAtmosRenderer,
 
   /// Ask each time, among the players that suit the file.
   ask;
 
+  /// The stored name, read back. Anything unknown — including
+  /// `utuvoPlayerPro`, the default before Wavefile replaced UTUVO Player
+  /// Pro — is Wavefile.
   static ExternalPlayerPreference byName(String? name) {
     for (final p in values) {
       if (p.name == name) return p;
     }
-    return ExternalPlayerPreference.utuvoPlayerPro;
+    return ExternalPlayerPreference.wavefile;
   }
 
   ExternalPlayer? get player => switch (this) {
-        utuvoPlayerPro => ExternalPlayer.utuvoPlayerPro,
+        wavefile => ExternalPlayer.wavefile,
         dolbyAtmosRenderer => ExternalPlayer.dolbyAtmosRenderer,
         ask => null,
       };
@@ -56,13 +79,13 @@ enum ExternalPlayerPreference {
 bool needsExternalPlayer(AudioFormatInfo? format) =>
     format != null && (format.isAdm || format.isMultichannel);
 
-/// Whether [player] suits [format]. UTUVO Player Pro takes any multichannel
+/// Whether [player] suits [format]. Wavefile takes any multichannel
 /// or ADM file; Dolby Atmos Renderer only a Dolby Atmos ADM master — never
 /// a plain multichannel bounce, whatever its layout.
 bool externalPlayerSuits(ExternalPlayer player, AudioFormatInfo? format) {
   if (!needsExternalPlayer(format)) return false;
   return switch (player) {
-    ExternalPlayer.utuvoPlayerPro => true,
+    ExternalPlayer.wavefile => true,
     ExternalPlayer.dolbyAtmosRenderer => format!.isDolbyAtmosAdm,
   };
 }

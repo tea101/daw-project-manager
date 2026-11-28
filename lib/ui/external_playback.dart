@@ -55,11 +55,16 @@ Future<void> openInExternalPlayer(
     );
     if (player == null) return;
   }
-  final ok = await MacFileIntegration.openWith(player.bundleId, path);
+  final viaFinder = player.handoff == ExternalPlayerHandoff.finderSelection;
+  final ok = viaFinder
+      ? await MacFileIntegration.selectInFinderFor(player.bundleId, path)
+      : await MacFileIntegration.openWith(player.bundleId, path);
   messenger.showAppSnackBar(SnackBar(
-    content: Text(ok
-        ? l10n.externalPlayerSent(player.displayName)
-        : l10n.externalPlayerFailed(player.displayName)),
+    content: Text(!ok
+        ? l10n.externalPlayerFailed(player.displayName)
+        : viaFinder
+            ? l10n.externalPlayerSelectedInFinder(player.displayName)
+            : l10n.externalPlayerSent(player.displayName)),
   ));
 }
 
@@ -74,7 +79,7 @@ ExternalPlayer? externalPlayerShownFor(
         ?.openNow;
 
 /// A handle that drags the file itself (its own path, never a copy) out of
-/// the app — into UTUVO Player Pro's window ("Drag a mix here"), Finder, or
+/// the app — into Wavefile's panel, a player's window, Finder, or
 /// any app that takes a dropped file. The way that always works, whatever
 /// the player does with a file handed to it by macOS.
 class ExternalPlayerDragHandle extends StatelessWidget {
