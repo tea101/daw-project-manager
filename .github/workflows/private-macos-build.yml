@@ -8,7 +8,7 @@ on:
     branches: [ 'build/v3.0.6-macos-private' ]
 
 env:
-  SOURCE_SHA: 7ae745e698f58cd7af26838b428f596d937bcd39
+  SOURCE_SHA: d6f5397ac654f972efc22f1fc08e2ef015ec5ca8
 
 jobs:
   build:
